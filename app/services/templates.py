@@ -310,6 +310,7 @@ TEMPLATES: dict[str, dict] = {
 
 KIND_DEFAULT_TEMPLATES: dict[str, str] = {
     "manometers": "pressure_common",
+    "pressure_sensors": "pressure_sensor",
     "controllers": "controller_common",
     "thermometers": "rtd_platinum",
     "level_meters": "level_meter",

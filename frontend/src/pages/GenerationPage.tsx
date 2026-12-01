@@ -102,7 +102,12 @@ export function GenerationPage() {
     queryFn: () =>
       fetchRegistryEntries(token ?? "", {
         search: registrySearch || undefined,
-        instrumentKind: registryFilterKind === "all" ? undefined : registryFilterKind,
+        instrumentKind:
+          registryFilterKind === "all"
+            ? undefined
+            : registryFilterKind === "pressure_sensors"
+              ? "manometers"
+              : registryFilterKind,
         activeOnly: registryActiveOnly,
         source: registrySource || undefined,
         loadedAtFrom: registryLoadedAtFrom || undefined,
@@ -603,7 +608,7 @@ export function GenerationPage() {
                                   <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
                                     <div>
                                       <dt className="text-xs uppercase tracking-[0.16em] text-steel">Тип прибора</dt>
-                                      <dd className="text-ink">{entry.instrumentKind ?? "—"}</dd>
+                                      <dd className="text-ink">{instrumentKindLabel(entry.instrumentKind)}</dd>
                                     </div>
                                     <div>
                                       <dt className="text-xs uppercase tracking-[0.16em] text-steel">Лист выгрузки</dt>
@@ -710,6 +715,17 @@ const INSTRUMENT_KIND_OPTIONS: Array<{ value: InstrumentKind; label: string }> =
   { value: "thermometers", label: "Термопреобразователи" },
   { value: "level_meters", label: "Уровнемеры" },
 ];
+
+const INSTRUMENT_KIND_LABELS: Record<string, string> = Object.fromEntries(
+  INSTRUMENT_KIND_OPTIONS.map(({ value, label }) => [value, label]),
+);
+
+function instrumentKindLabel(value: string | null | undefined): string {
+  if (!value) {
+    return "—";
+  }
+  return INSTRUMENT_KIND_LABELS[value] ?? value;
+}
 
 function computeProgress(job: GenerationJob | null, status: RunStatus, stageIndex: number): number {
   if (status === "success") return 100;

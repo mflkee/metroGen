@@ -4,8 +4,8 @@ export type InstrumentKind = "manometers" | "pressure_sensors" | "controllers" |
 
 function mapKindToApi(
   kind: InstrumentKind,
-): "manometers" | "controllers" | "thermometers" | "level_meters" {
-  return kind === "pressure_sensors" ? "manometers" : kind;
+): "manometers" | "pressure_sensors" | "controllers" | "thermometers" | "level_meters" {
+  return kind;
 }
 
 type RawGenerationResponse = {

@@ -165,6 +165,26 @@ async def test_rules_of_another_kind_do_not_decide_the_form(monkeypatch):
     assert resolution.source == "fallback"
 
 
+async def test_pressure_sensor_run_uses_the_sensor_form(monkeypatch):
+    """«Датчики давления» делят правила с манометрами, но не манометровую форму."""
+    _set_cache(
+        monkeypatch,
+        [_rule(2, "manometers", "title_keyword", "ДАВЛЕН,ДАТЧИК", "pressure_sensor", 28)],
+    )
+
+    known = await template_rules.resolve_form(
+        None, instrument_kind="pressure_sensors", mitype_title="Датчик давления"
+    )
+    unknown = await template_rules.resolve_form(
+        None, instrument_kind="pressure_sensors", mitype_title="Преобразователь измерительный"
+    )
+
+    assert known.template_id == "pressure_sensor"
+    assert known.source == "rule"
+    assert unknown.template_id == "pressure_sensor"
+    assert unknown.source == "fallback"
+
+
 def test_level_meter_sub_form_follows_template_id():
     two_tables = LEVEL_GENERATOR.generate(_gen_input("level_meter_two_tables", "86065-22"))
     assert two_tables.get("insol_two_tables") is True

@@ -185,10 +185,13 @@ async def resolve_form(
 
     rules, methodology_forms = await _data(session)
     kind = (instrument_kind or "").strip().lower()
+    # «Датчики давления» и «Манометры» делят один набор правил и один лист реестра:
+    # различается только форма по умолчанию и подпись папки запуска.
+    rule_kind = "manometers" if kind == "pressure_sensors" else kind
     # The loader already orders by priority; sorting here keeps the contract explicit for any
     # caller (and for tests) that hands over an unsorted set.
     for rule in sorted(rules, key=lambda item: (item.priority, item.id)):
-        if kind and rule.instrument_kind.strip().lower() != kind:
+        if rule_kind and rule.instrument_kind.strip().lower() != rule_kind:
             continue
         if _matches(
             rule,
