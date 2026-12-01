@@ -90,6 +90,42 @@ async def test_pressure_html_renders_range_class_auxiliary_and_summary():
 
 
 @pytest.mark.anyio
+async def test_controller_without_range_renders_the_controller_table():
+    excel_row = {
+        "Заводской номер": "103817",
+        "Методика поверки": "МП 208-011-2022",
+        "КТ": "1,5",
+        "channels_count": "2",
+    }
+    details = {
+        "miInfo": {"singleMI": {"mitypeTitle": "Вычислители", "mitypeNumber": "53503-13"}},
+        "vriInfo": {"vrfDate": "11.09.2026", "validDate": "10.09.2030"},
+    }
+
+    ctx = await build_context(
+        excel_row=excel_row,
+        details=details,
+        methodology_points=dict(_DEFAULT_POINTS),
+        owner_name="ООО «ГАЗПРОМНЕФТЬ-ЯМАЛ»",
+        owner_inn="8901001822",
+        allowable_error=1.5,
+        allowable_variation=1.5,
+        protocol_number="09/477/26",
+        instrument_kind="controllers",
+    )
+
+    html = render_protocol_html(ctx)
+
+    assert ctx["template_id"] == "controller_common"
+    assert len(ctx["table_rows"]) == 2 * 5
+    assert "№ канала" in html
+    assert "Заданное значение, мА" in html
+    assert "± 1.5 %" in html
+    assert "Показания эталона" not in html
+    assert "None" not in html
+
+
+@pytest.mark.anyio
 async def test_pressure_html_normalizes_fractional_humidity_to_percent():
     excel_row = {
         "Обозначение СИ": "4041-93",

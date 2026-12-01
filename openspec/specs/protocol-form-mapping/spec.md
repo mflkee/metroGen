@@ -25,6 +25,17 @@ the built-in heuristics.
 - **WHEN** no enabled rule matches a row
 - **THEN** the built-in heuristic decides the form
 
+#### Scenario: Fallback respects the instrument kind
+- **WHEN** neither a rule nor a methodology default matches a row, and the run's instrument kind is
+  «controllers»
+- **THEN** the row falls back to a controller form, not to the manometer default
+
+#### Scenario: A controller is never rendered as a manometer
+- **WHEN** a controller row is generated, and no controller-specific rule matches its type or
+  methodology
+- **THEN** the rendered form contains the controller results table (channels / заданное /
+  измеренное / погрешность)
+
 #### Scenario: Disabled rule is ignored
 - **WHEN** a matching rule is disabled
 - **THEN** it does not affect the resolved form

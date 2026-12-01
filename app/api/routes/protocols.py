@@ -640,6 +640,7 @@ async def _build_context_from_db(
     sem: asyncio.Semaphore,
     session_factory: async_sessionmaker[AsyncSession],
     strict_certificate_match: bool = False,
+    instrument_kind: str | None = None,
 ) -> ProtocolContextItem:
     row_data = dict(row)
     filename = suggest_filename(row_data)
@@ -809,6 +810,7 @@ async def _build_context_from_db(
                 details,
                 client,
                 session=worker_session,
+                instrument_kind=instrument_kind,
             )
         if protocol_number:
             ctx["protocol_number"] = protocol_number
@@ -843,6 +845,7 @@ async def _build_context_from_excel_row(
     client: httpx.AsyncClient,
     sem: asyncio.Semaphore,
     session_factory: async_sessionmaker[AsyncSession],
+    instrument_kind: str | None = None,
 ) -> ProtocolContextItem:
     row_data = dict(row)
     cert = extract_certificate_number(row_data)
@@ -950,6 +953,7 @@ async def _build_context_from_excel_row(
                 details,
                 client,
                 session=worker_session,
+                instrument_kind=instrument_kind,
             )
 
         fname = suggest_filename(ctx) or filename
@@ -993,6 +997,7 @@ async def _generate_pdf_files(
     job_id: str | None = None,
     channels_count: int = 0,
     template_override: str | None = None,
+    instrument_kind: str | None = None,
 ) -> GenerationResultRead:
     await _ensure_pdf_generation_available()
     _update_generation_job(job_id, status="running", stage="preparation")
@@ -1084,6 +1089,7 @@ async def _generate_pdf_files(
             sem=sem,
             session_factory=session_factory,
             strict_certificate_match=strict_certificate_match,
+            instrument_kind=instrument_kind,
         )
 
     _update_generation_job(
@@ -1276,6 +1282,7 @@ def _unique_output_path(directory: Path, base_name: str) -> Path:
 @router.post("/context-by-excel", response_model=ProtocolContextListOut)
 async def contexts_by_excel(
     file: UploadFile = File(...),
+    instrument_kind: str | None = None,
     client: httpx.AsyncClient = Depends(get_http_client),
     sem: asyncio.Semaphore = Depends(get_semaphore),
     session: AsyncSession = Depends(get_db),
@@ -1295,6 +1302,9 @@ async def contexts_by_excel(
     rows = read_rows_as_dicts(data)
     if not rows:
         return ProtocolContextListOut(items=[])
+    kind_param = (instrument_kind or "").strip().lower()
+    if kind_param and kind_param not in _INSTRUMENT_META:
+        raise HTTPException(status_code=400, detail="unknown instrument kind")
     session_factory = _make_worker_session_factory(session)
 
     async def process_row(row: dict[str, Any]) -> ProtocolContextItem:
@@ -1303,6 +1313,7 @@ async def contexts_by_excel(
             client=client,
             sem=sem,
             session_factory=session_factory,
+            instrument_kind=kind_param or _detect_instrument_kind(row),
         )
 
     # Параллельная обработка строк Excel с общим семафором
@@ -1362,7 +1373,22 @@ def _detect_instrument_kind(row: Mapping[str, Any]) -> str:
         or "71040" in combined
     ):
         return "thermometers"
-    if "43790-12" in combined or "КОНТРОЛЛЕР" in combined or "СГМ" in combined:
+    if (
+        "43790-12" in combined
+        or "КОНТРОЛЛЕР" in combined
+        or "СГМ" in combined
+        or "УВП" in combined
+        or "МСКУ" in combined
+        or "БСД" in combined
+        or "SIMATIC" in combined
+        or "ET200" in combined
+        or "ЕТ200" in combined
+        or "МК-574" in combined
+        or "МК-576" in combined
+        or "ПК 5000" in combined
+        or "ПК 6000" in combined
+        or "ВЫЧИСЛИТЕЛ" in combined
+    ):
         return "controllers"
     if (
         "УРОВНЕМЕР" in combined
@@ -1413,6 +1439,7 @@ async def _run_generation_job(
                         job_id=job_id,
                         template_override=template_override,
                         channels_count=channels_count,
+                        instrument_kind="controllers",
                     )
                 elif instrument_kind == "thermometers":
                     await _generate_pdf_files(
@@ -1432,6 +1459,7 @@ async def _run_generation_job(
                         retry_contexts=True,
                         job_id=job_id,
                         template_override=template_override,
+                        instrument_kind="thermometers",
                     )
                 elif instrument_kind == "level_meters":
                     await _generate_pdf_files(
@@ -1451,6 +1479,7 @@ async def _run_generation_job(
                         retry_contexts=True,
                         job_id=job_id,
                         template_override=template_override,
+                        instrument_kind="level_meters",
                     )
                 elif failed_mode:
                     await _generate_pdf_files(
@@ -1471,6 +1500,7 @@ async def _run_generation_job(
                         mark_failed=True,
                         job_id=job_id,
                         template_override=template_override,
+                        instrument_kind="manometers",
                     )
                 else:
                     await _generate_pdf_files(
@@ -1490,6 +1520,7 @@ async def _run_generation_job(
                         retry_contexts=True,
                         job_id=job_id,
                         template_override=template_override,
+                        instrument_kind="manometers",
                     )
     except HTTPException as exc:
         detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
@@ -1633,6 +1664,7 @@ async def html_by_excel(
             sem=sem,
             session_factory=session_factory,
             strict_certificate_match=bool(meta["strict_certificate_match"]),
+            instrument_kind=resolved_kind,
         )
     else:
         context_item = await _build_context_from_excel_row(
@@ -1640,6 +1672,7 @@ async def html_by_excel(
             client=client,
             sem=sem,
             session_factory=session_factory,
+            instrument_kind=resolved_kind,
         )
     if context_item.error or not context_item.context:
         raise HTTPException(
@@ -1690,6 +1723,7 @@ async def controllers_pdf_files(
         strict_certificate_match=False,
         default_equipment="Контроллеры",
         instrument_month_fallback=True,
+        instrument_kind="controllers",
     )
 
 
@@ -1718,6 +1752,7 @@ async def manometers_pdf_files(
         default_equipment="pressure",
         label_override="pressure",
         retry_contexts=True,
+        instrument_kind="manometers",
     )
 
 
@@ -1747,6 +1782,7 @@ async def manometers_failed_pdf_files(
         label_override="pressure failed",
         retry_contexts=True,
         mark_failed=True,
+        instrument_kind="manometers",
     )
 
 
@@ -1876,6 +1912,7 @@ async def thermometers_pdf_files(
         default_equipment="rtd",
         label_override="rtd",
         retry_contexts=True,
+        instrument_kind="thermometers",
     )
 
 
@@ -2005,6 +2042,7 @@ async def level_meters_pdf_files(
         default_equipment="level_meters",
         label_override="level_meters",
         retry_contexts=True,
+        instrument_kind="level_meters",
     )
 
 

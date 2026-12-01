@@ -779,6 +779,7 @@ async def build_context(
     allowable_display: str | None = None,
     protocol_number: str | None = None,
     methodology_code: str | None = None,
+    instrument_kind: str | None = None,
     http_client: httpx.AsyncClient | None = None,
     session: AsyncSession | None = None,
 ) -> dict[str, Any]:
@@ -1097,6 +1098,7 @@ async def build_context(
         mitype_number=mitype_number,
         mitype_title=mitype_title,
         modification=context.get("device_modification") or "",
+        instrument_kind=instrument_kind,
         override=override,
     )
     template_id = resolution.template_id or "pressure_common"
@@ -1154,8 +1156,18 @@ async def build_context(
     var_tol = FixedPctTol(float(var_source))
 
     gen = get_by_template(template_id)
-    if gen and range_min is not None and range_max is not None:
+    # Контроллерные формы строятся по точкам 4/8/12/16/20 мА и не зависят от диапазона
+    # измерений: у вычислителей/комплексов его в реестре может не быть вовсе.
+    controller_form = template_id in {
+        "controller_43790_12",
+        "controller_65685_16",
+        "controller_common",
+    }
+    has_range = range_min is not None and range_max is not None
+    if gen and (has_range or controller_form):
         gen_range_max = fsv_for_gen if fsv_for_gen is not None else range_max
+        if gen_range_max is None or gen_range_max <= 0:
+            gen_range_max = 20.0
         if gen_range_max > 0:
             gi = GenInput(
                 range_min=float(range_min or 0.0),
@@ -1199,6 +1211,9 @@ async def build_context(
             ):
                 if extra_key in gout:
                     context[extra_key] = gout[extra_key]
+
+            if controller_form:
+                context["points_per_channel"] = points
 
             if template_id == "pressure_common":
                 max_abs_error_value, max_variation_value = _build_pressure_summary(
@@ -1245,9 +1260,14 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
     и с новым: await build_protocol_context(excel_row=..., details=..., ...)
     """
     session: AsyncSession | None = kwargs.pop("session", None)
+    instrument_kind: str | None = kwargs.pop("instrument_kind", None)
 
     if "excel_row" in kwargs:
-        return await build_context(session=session, **kwargs)
+        return await build_context(
+            session=session,
+            instrument_kind=instrument_kind,
+            **kwargs,
+        )
 
     if len(args) >= 2 and not kwargs:
         excel_row: dict[str, Any] = dict(args[0] or {})
@@ -1391,6 +1411,7 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
             allowable_display=allowable_display,
             protocol_number=protocol_number or None,
             methodology_code=method_code_value,
+            instrument_kind=instrument_kind,
             http_client=http_client,
             session=session,
         )

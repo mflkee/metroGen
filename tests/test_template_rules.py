@@ -131,6 +131,40 @@ async def test_fallback_mirrors_the_heuristics(monkeypatch):
     ).template_id == "level_meter"
 
 
+async def test_fallback_respects_the_instrument_kind(monkeypatch):
+    """A controller run must not fall through to the manometer form."""
+    _set_cache(monkeypatch, [])
+
+    controller = await template_rules.resolve_form(
+        None, instrument_kind="controllers", mitype_title="Вычислители"
+    )
+    thermometer = await template_rules.resolve_form(
+        None, instrument_kind="thermometers", mitype_title="Термометр"
+    )
+    level = await template_rules.resolve_form(
+        None, instrument_kind="level_meters", mitype_title="Измеритель уровня"
+    )
+
+    assert controller.template_id == "controller_common"
+    assert controller.source == "fallback"
+    assert thermometer.template_id == "rtd_platinum"
+    assert level.template_id == "level_meter"
+
+
+async def test_rules_of_another_kind_do_not_decide_the_form(monkeypatch):
+    _set_cache(
+        monkeypatch,
+        [_rule(1, "manometers", "title_keyword", "МАНОМЕТР", "pressure_common", 30)],
+    )
+
+    resolution = await template_rules.resolve_form(
+        None, instrument_kind="controllers", mitype_title="Манометр"
+    )
+
+    assert resolution.template_id == "controller_common"
+    assert resolution.source == "fallback"
+
+
 def test_level_meter_sub_form_follows_template_id():
     two_tables = LEVEL_GENERATOR.generate(_gen_input("level_meter_two_tables", "86065-22"))
     assert two_tables.get("insol_two_tables") is True

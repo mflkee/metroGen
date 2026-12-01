@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.templates import resolve_template_id
+from app.services.templates import KIND_DEFAULT_TEMPLATES, resolve_template_id
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +229,16 @@ async def resolve_form(
                 )
     steps.append({"stage": "methodology", "matched": False})
 
-    fallback = resolve_template_id(method_code or "", mitype_number or "", mitype_title or "")
+    fallback = resolve_template_id(
+        method_code or "",
+        mitype_number or "",
+        mitype_title or "",
+        instrument_kind=kind or None,
+    )
     chosen = fallback or "pressure_common"
+    # Для не-манометрового запуска «манометровая» форма — это дефолт эвристики, а не решение.
+    # Например, контроллер с «Манометр» в названии всё равно должен получить контроллерную форму.
+    if kind and kind != "manometers" and chosen == "pressure_common":
+        chosen = KIND_DEFAULT_TEMPLATES.get(kind, chosen)
     steps.append({"stage": "fallback", "matched": True, "template_id": chosen})
     return FormResolution(template_id=chosen, source="fallback", steps=tuple(steps))

@@ -129,6 +129,39 @@ TEMPLATES: dict[str, dict] = {
             "trainee_sign_style",
         ],
     },
+    "controller_common": {
+        "title": "Контроллеры — общая форма",
+        "points": 5,
+        "allowable_variation_pct": 0.1,
+        "path": "controller_common.html",
+        "fields": [
+            "device_info",
+            "mitypeNumber",
+            "manufactureNum",
+            "manufactureYear",
+            "owner_name",
+            "owner_inn",
+            "methodology_full",
+            "methodology_points",
+            "methodology_point_items",
+            "temperature",
+            "humidity",
+            "pressure",
+            "etalon_entries",
+            "etalon_line_top",
+            "etalon_line_bottom",
+            "auxiliary_instruments",
+            "table_rows",
+            "points_per_channel",
+            "allowable_note",
+            "verification_date",
+            "verifier_name",
+            "trainee_name",
+            "trainee_note",
+            "trainee_sign_src",
+            "trainee_sign_style",
+        ],
+    },
     "rtd_platinum": {
         "title": "Термопреобразователи сопротивления",
         "points": 2,
@@ -275,7 +308,20 @@ TEMPLATES: dict[str, dict] = {
 }
 
 
-def resolve_template_id(method_code: str, mitype_number: str, mitype_title: str) -> str:
+KIND_DEFAULT_TEMPLATES: dict[str, str] = {
+    "manometers": "pressure_common",
+    "controllers": "controller_common",
+    "thermometers": "rtd_platinum",
+    "level_meters": "level_meter",
+}
+
+
+def resolve_template_id(
+    method_code: str,
+    mitype_number: str,
+    mitype_title: str,
+    instrument_kind: str | None = None,
+) -> str:
     mt = (mitype_title or "").upper()
     mn = (mitype_number or "").upper()
     mc = (method_code or "").upper()
@@ -314,5 +360,7 @@ def resolve_template_id(method_code: str, mitype_number: str, mitype_title: str)
     if "УРОВНЕМЕР" in mt or "УРОВН" in mt or "LEVEL" in mt or mn in _LEVEL_MITYPE_NUMBERS:
         return "level_meter"
 
-    # по умолчанию
-    return "pressure_common"
+    # Если тип не опознан — решает вид прибора, выбранный для запуска. Иначе
+    # незнакомый контроллер молча получал бы манометровую форму.
+    kind = (instrument_kind or "").strip().lower()
+    return KIND_DEFAULT_TEMPLATES.get(kind, "pressure_common")

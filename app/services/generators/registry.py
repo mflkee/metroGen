@@ -5,6 +5,8 @@ from .controller_43790_12 import GENERATOR as _CTRL43790
 from .controller_43790_12 import TEMPLATE_ID as _CTRL43790_ID
 from .controller_65685_16 import GENERATOR as _CTRL65685
 from .controller_65685_16 import TEMPLATE_ID as _CTRL65685_ID
+from .controller_common import GENERATOR as _CTRL_COMMON
+from .controller_common import TEMPLATE_ID as _CTRL_COMMON_ID
 from .level_meter import GENERATOR as _LEVEL
 from .level_meter import TEMPLATE_ID as _LEVEL_ID
 from .pressure_common import GENERATOR as _PRESSURE
@@ -49,4 +51,5 @@ register_template("level_meter_two_tables", _LEVEL)
 register_template("level_meter_current_output", _LEVEL)
 register_template(_CTRL43790_ID, _CTRL43790)
 register_template(_CTRL65685_ID, _CTRL65685)
+register_template(_CTRL_COMMON_ID, _CTRL_COMMON)
 register_template(_RTD_ID, _RTD)
