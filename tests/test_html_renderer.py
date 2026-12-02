@@ -122,7 +122,7 @@ async def test_controller_without_range_renders_the_controller_table():
     assert "№ канала" in html
     assert "Заданное значение, мА" in html
     assert "± 1.5 %" in html
-    assert "п. 5.1 методики поверки МП 208-011-2022" in html
+    assert '<span class="manual_checkupValue">5.1</span> методики поверки МП 208-011-2022' in html
     assert "Показания эталона" not in html
     assert "None" not in html
 
