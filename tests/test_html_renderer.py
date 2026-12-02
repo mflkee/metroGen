@@ -156,3 +156,38 @@ async def test_pressure_html_normalizes_fractional_humidity_to_percent():
     html = render_protocol_html(ctx)
 
     assert ">34%<" in html or "> 34%<" in html
+
+
+@pytest.mark.anyio
+async def test_rtd_points_include_the_methodology_code():
+    excel_row = {
+        "Обозначение СИ": "71040-18",
+        "Заводской номер": "11856/19/1/06",
+        "Методика поверки": "ГОСТ 8.461-2009",
+        "Прочие сведения": "(-196…600) °С",
+    }
+    details = {
+        "miInfo": {
+            "singleMI": {
+                "mitypeTitle": "Термопреобразователи сопротивления",
+                "mitypeNumber": "71040-18",
+            }
+        },
+        "vriInfo": {},
+    }
+
+    ctx = await build_context(
+        excel_row=excel_row,
+        details=details,
+        methodology_points=dict(_DEFAULT_POINTS),
+        owner_name="ООО НПП",
+        owner_inn="7705550000",
+        allowable_error=0.05,
+        allowable_variation=0.05,
+        methodology_code="ГОСТ 8.461-2009",
+    )
+
+    html = render_protocol_html(ctx)
+
+    assert ctx["template_id"] == "rtd_platinum"
+    assert "методики поверки ГОСТ 8.461-2009" in html
