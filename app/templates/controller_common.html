@@ -118,6 +118,7 @@
       </div>
     </div>
     <div class="spread-bottom" id="manual_checkups">
+      {% set point_method = methodology_code or methodology_full %}
       {% if methodology_point_items %}
         {% set ns = namespace(num=0) %}
         {% for item in methodology_point_items %}
@@ -127,30 +128,30 @@
             <p class="manual_checkup">
               {{ ns.num }}. {{ description or 'Результат проверки' }}:
               <span style="text-decoration-line: underline">соответствует</span>/не соответствует
-              {% if item.code %}п. <span class="manual_checkupValue">{{ item.code }}</span> методики поверки{% else %}методике поверки{% endif %}
+              {% if item.code %}п. <span class="manual_checkupValue">{{ item.code }}</span> методики поверки{% else %}методике поверки{% endif %}{% if point_method %} {{ point_method }}{% endif %}
             </p>
           {% else %}
             <p class="manual_checkup">
-              {{ ns.num }}. {{ description or 'Проверка' }}{% if item.code %} в соответствии с п. <span class="manual_checkupValue">{{ item.code }}</span> методики поверки{% else %} в соответствии с методикой поверки{% endif %}
+              {{ ns.num }}. {{ description or 'Проверка' }}{% if item.code %} в соответствии с п. <span class="manual_checkupValue">{{ item.code }}</span> методики поверки{% else %} в соответствии с методикой поверки{% endif %}{% if point_method %} {{ point_method }}{% endif %}
             </p>
           {% endif %}
         {% endfor %}
       {% else %}
-        {% set mcode = methodology_code or '' %}
+        {% set mcode = point_method %}
         <p class="manual_checkup">
           1. Результат внешнего осмотра:
           <span style="text-decoration-line: underline">соответствует</span>/не соответствует
-          п. <span class="manual_checkupValue">{{ methodology_points.p1 or '5.1' }}</span> {{ mcode }}
+          п. <span class="manual_checkupValue">{{ methodology_points.p1 }}</span> {{ mcode }}
         </p>
         <p class="manual_checkup">
           2. Результат опробования:
           <span style="text-decoration-line: underline">соответствует</span>/не соответствует
-          п. <span class="manual_checkupValue">{{ methodology_points.p2 or '5.2.3' }}</span> {{ mcode }}
+          п. <span class="manual_checkupValue">{{ methodology_points.p2 }}</span> {{ mcode }}
         </p>
         <p class="manual_checkup">
           3. Определение основной погрешности:
           <span style="text-decoration-line: underline">соответствует</span>/не соответствует
-          п. <span class="manual_checkupValue">{{ methodology_points.p3 or '5.3' }}</span> {{ mcode }}
+          п. <span class="manual_checkupValue">{{ methodology_points.p3 }}</span> {{ mcode }}
         </p>
       {% endif %}
     </div>

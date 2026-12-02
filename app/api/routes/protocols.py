@@ -558,7 +558,7 @@ async def _build_contexts_concurrently(
 
     def _log_context_warning(idx: int, row: Mapping[str, Any], item: ProtocolContextItem) -> None:
         ctx = item.context or {}
-        warning = ctx.get("_table_rows_warning")
+        warning = ctx.get("_table_rows_warning") or ctx.get("_methodology_points_warning")
         if not warning:
             return
         serial = _extract_first_value(row, SERIAL_SOURCE_KEYS)

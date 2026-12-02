@@ -1323,6 +1323,10 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
         else:
             method_info = None
 
+        methodology_points_missing = bool(method_short) and not (
+            method_info and method_info.point_items
+        )
+
         method_code_value: str | None = None
         if method_info:
             excel_row["_methodology_full"] = method_info.title
@@ -1399,7 +1403,7 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
             or excel_row.get("Номер протокола")
         )
 
-        return await build_context(
+        ctx = await build_context(
             excel_row=excel_row,
             details=details,
             methodology_points=methodology_points,
@@ -1415,6 +1419,11 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
             http_client=http_client,
             session=session,
         )
+        if methodology_points_missing:
+            ctx["_methodology_points_warning"] = (
+                f"methodology {method_short!r} has no points; generic 5.1/5.2.3/5.3 used"
+            )
+        return ctx
 
     raise TypeError(
         "build_protocol_context: expected (excel_row, details[, client]) or keyword arguments"
