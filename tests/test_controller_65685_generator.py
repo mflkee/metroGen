@@ -61,3 +61,21 @@ def test_controller_65685_template_id():
     from app.services.generators.controller_65685_16 import TEMPLATE_ID
 
     assert TEMPLATE_ID == "controller_65685_16"
+
+def test_controller_65685_generator_tolerates_empty_channels_count(monkeypatch):
+    monkeypatch.setattr(
+        "app.services.generators.controller_65685_16.uniform",
+        lambda *_args, **_kwargs: 0.0,
+    )
+
+    gi = GenInput(
+        range_min=0.0,
+        range_max=20.0,
+        unit="мА",
+        points=len(SET_VALUES_MA),
+        allowable_error=FixedPctTol(0.1),
+        allowable_variation=FixedPctTol(0.2),
+        ctx={"channels_count": ""},
+    )
+
+    assert len(GENERATOR.generate(gi)["rows"]) == 4 * len(SET_VALUES_MA)
