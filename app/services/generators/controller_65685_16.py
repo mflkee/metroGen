@@ -17,7 +17,7 @@ class Controller65685(TableGenerator):
     """Генератор таблицы результатов для контроллеров 65685-16 (СК-1000)."""
 
     def generate(self, gi: GenInput) -> dict[str, object]:
-        channels = int(gi.ctx.get("channels_count", 4))
+        channels = int(gi.ctx.get("channels_count") or 4)
         rows: list[dict[str, str]] = []
 
         for channel in range(1, channels + 1):
