@@ -61,6 +61,7 @@ async def test_controller_methodology_seed_fills_real_points():
             "МП2064-0106-2015": ["6.1", "6.2", "6.3", "6.10"],
             "МП 2064-01044-2015": ["6.1", "6.2", "6.3"],
             "МП 201-053-2018": ["6.1", "7.3", "8.1", "9.1"],
+            "МП 4212-114-64115539-2022": ["6.1", "7.12", "8.4.1"],
         }
         for code, point_codes in expected.items():
             methodology = await ensure_methodology(session, code)
