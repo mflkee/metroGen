@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+import logging
 import math
 import random
 import re
 from collections.abc import Mapping
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any
 
 import httpx
@@ -14,12 +17,38 @@ from app.db.repositories import AuxiliaryInstrumentRepository
 from app.services.arshin_client import resolve_etalon_certs_from_details
 from app.services.generators.base import FixedPctTol, GenInput
 from app.services.generators.registry import get_by_template
-from app.services.mappings import resolve_methodology, resolve_owner_and_inn
+from app.services.mappings import DATA_DIR, resolve_methodology, resolve_owner_and_inn
 from app.services.template_rules import resolve_form
 from app.services.templates import TEMPLATES
 from app.utils.normalization import normalize_serial
 from app.utils.paths import sanitize_filename
 from app.utils.signatures import get_signature_render
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def _type_methodology_overrides() -> dict[str, str]:
+    """Методика из описания типа, если реестр её не знает/указывает старую.
+
+    Файл ``app/data/type_methodologies.json``: ``{"60168-15": {"methodology": "..."}}``.
+    """
+    path = DATA_DIR / "type_methodologies.json"
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:  # pragma: no cover - defensive guard
+        logger.warning("type methodology overrides: cannot read %s: %s", path, exc)
+        return {}
+
+    overrides: dict[str, str] = {}
+    for mitype, value in (payload or {}).items():
+        method = value if isinstance(value, str) else (value or {}).get("methodology")
+        if mitype and method:
+            overrides[str(mitype).strip()] = str(method).strip()
+    return overrides
 
 
 def _norm_unit(s: str | None) -> str | None:
@@ -1293,6 +1322,17 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
             or (details.get("vriInfo", {}) or {}).get("docTitle")
             or ""
         ).strip()
+        method_source = method_short
+        mi_single = (details.get("miInfo") or {}).get("singleMI") or {}
+        mitype_for_method = str(mi_single.get("mitypeNumber") or "").strip()
+        if not mitype_for_method:
+            mitype_for_method = str(
+                excel_row.get("Рег. номер типа СИ") or excel_row.get("Обозначение СИ") or ""
+            ).strip()
+        type_method = _type_methodology_overrides().get(mitype_for_method)
+        if type_method:
+            method_short = type_method
+        methodology_overridden = bool(type_method and type_method != method_source)
         default_points = {"p1": "5.1", "p2": "5.2.3", "p3": "5.3", "p4": ""}
         methodology_points: dict[str, str] = default_points.copy()
         default_point_items = [
@@ -1422,6 +1462,11 @@ async def build_protocol_context(*args, **kwargs) -> dict[str, Any]:
         if methodology_points_missing:
             ctx["_methodology_points_warning"] = (
                 f"methodology {method_short!r} has no points; generic 5.1/5.2.3/5.3 used"
+            )
+        if methodology_overridden:
+            ctx["_methodology_override_warning"] = (
+                f"type {mitype_for_method}: methodology {method_source!r} overridden to "
+                f"{method_short!r} from the type description"
             )
         return ctx
 
